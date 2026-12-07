@@ -127,6 +127,12 @@ textarea.drop{border-color:var(--accent);background:var(--accent-soft)}
 .qaans pre code{background:none;padding:0}
 .panel.mic{position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
 #iThread .turn{scroll-margin-top:230px}
+#notesView{display:grid;gap:10px}
+.nchunk{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0;font-size:14px;overflow-wrap:anywhere}
+.nchunk p{margin:0 0 6px}.nchunk ul,.nchunk ol{margin:0 0 6px;padding-left:20px}
+.nchunk pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;font:12px/1.5 var(--f-mono)}
+mark{background:var(--accent-soft);color:inherit;border-radius:3px}
+.fromnotes{margin-top:10px;display:grid;gap:8px}.fromnotes summary{cursor:pointer}
 [hidden]{display:none!important}
 </style>
 
@@ -170,6 +176,7 @@ textarea.drop{border-color:var(--accent);background:var(--accent-soft)}
       <button class="door" data-go="exam"><span class="tag">TEXT OR PICTURE</span><h2>Exam help</h2><p>MCQs, coding, aptitude, case and short-answer questions, typed or photographed, with the answer first and the reasoning after.</p></button>
       <button class="door" data-go="mock"><span class="tag">SCORED PRACTICE</span><h2>Mock interview</h2><p>It interviews you with questions built from the JD, scores every answer, and shows a stronger version.</p></button>
       <button class="door" data-go="prep"><span class="tag">WRITTEN MATERIALS</span><h2>Prep kit</h2><p>A full question bank with answers for everything that can come up in the interview, plus pitch, cover letter, resume bullets and a negotiation script.</p></button>
+      <button class="door" data-go="notes"><span class="tag">YOUR PREP</span><h2>Notes</h2><p>Attach your prep notes. Interview answers follow them, and the matching note shows under each answer.</p></button>
     </div>
   </section>
 
@@ -230,6 +237,17 @@ textarea.drop{border-color:var(--accent);background:var(--accent-soft)}
     <p style="margin:0;color:var(--muted)">Generated from your role, background and profile. Add the company name in the Role panel for sharper results.</p>
     <div class="prepgrid" id="prepGrid"></div>
     <div class="a" id="prepOutWrap" hidden><div class="meta"><span id="prepTitle"></span><span class="row"><button class="btn small" id="prepRegen">Redo</button><button class="btn small" id="prepCopy" hidden>Copy</button></span></div><div class="out" id="prepBody"></div></div>
+  </section>
+
+  <section id="notes" class="view" hidden>
+    <div class="viewhead"><h2>Notes</h2><span class="row" style="margin-left:auto"><label class="btn small primary" for="notesFile">Attach notes</label><input type="file" id="notesFile" accept=".pdf,.docx,.txt,.md" hidden><button class="btn small" id="notesEditBtn">Edit</button></span></div>
+    <p class="note" id="notesNote" style="margin:0">Attach your prep notes (PDF, Word or text) or press Edit to paste them. Interview answers follow your notes, and the matching note appears under each answer.</p>
+    <label class="chk"><input type="checkbox" id="notesUse" checked> Use my notes in interview answers</label>
+    <div id="notesTodo"></div>
+    <input type="text" id="notesSearch" placeholder="Search your notes">
+    <textarea id="notesText" rows="18" hidden placeholder="Paste or write your notes here"></textarea>
+    <div class="row" id="notesSaveRow" hidden><button class="btn primary small" id="notesSave">Save notes</button><button class="btn small" id="notesCancel">Cancel</button></div>
+    <div id="notesView"></div>
   </section>
 
   <section id="interview" class="view" hidden>
@@ -361,7 +379,7 @@ textarea.drop{border-color:var(--accent);background:var(--accent-soft)}
   if(!jd.value.trim())$('role').open=true;
 
   /* ---------- routing ---------- */
-  const views=['home','interview','exam','mock','prep'];
+  const views=['home','interview','exam','mock','prep','notes'];
   function show(){
     let h=(location.hash||'').replace('#','');if(!views.includes(h))h='home';
     views.forEach(v=>$(v).hidden=v!==h);$('homeBtn').hidden=h==='home';$('how').hidden=h!=='home';$('progress').hidden=h!=='home'||$('progress').dataset.has!=='1';
@@ -484,7 +502,7 @@ textarea.drop{border-color:var(--accent);background:var(--accent-soft)}
       '- For a skill with no direct evidence in the story, give its bridge with confidence and keep it short.'+rpNote()+NL+
       '- Never hedge: never say you are not sure, never call your experience limited. If a question is unclear, answer the most likely reading.',
       'HOW IT SOUNDS'+NL+HUMAN_LIVE+' '+voiceNote()+' This is '+roundNote[$('iRound').value]+'.',
-      liveBlock()+(hist?NL+NL+'CONVERSATION SO FAR:'+NL+hist:'')
+      liveBlock()+notesBlock(q)+(hist?NL+NL+'CONVERSATION SO FAR:'+NL+hist:'')
     ];
     if(live)p.push(LIVE_NOTE);
     p.push('Interviewer: '+q,'Candidate:');
@@ -525,7 +543,7 @@ textarea.drop{border-color:var(--accent);background:var(--accent-soft)}
       picI.clear();
       last=r.text||last;liveAns='';
       if(/^\s*\[\[IGNORE/i.test(last)){dlog('ignored',{q:q.slice(0,200)});t.hidden=false;out.parentNode.hidden=false;out.innerHTML='<span class="note">Skipped: this did not sound like a question for the candidate. </span>';const ab=el('button','btn small','Answer anyway');ab.type='button';ab.onclick=()=>{logIssue('false-skip',{question:q.slice(0,300)});t.remove();iq.value=q;askInterview(true)};out.append(ab)}
-      else{t.hidden=false;out.parentNode.hidden=false;out.innerHTML=md(last);const h={q,a:last};history.push(h);lastTurn={q,t,h,endAt};dlog('answered',{afterEndMs:Date.now()-endAt,len:last.length});noteClaims(q,last);t.querySelector('.meta span').textContent='Candidate · ready '+Math.max(0,(Date.now()-endAt)/1000).toFixed(1)+'s after you finished';ansUntil=Date.now()+Math.min(90000,Math.max(8000,words(last).length/2.4*1000));wireCopy(t,()=>last);wireRefine(t,out,q,()=>last,v=>{last=v;h.a=v})}
+      else{t.hidden=false;out.parentNode.hidden=false;out.innerHTML=md(last);const h={q,a:last};history.push(h);lastTurn={q,t,h,endAt};dlog('answered',{afterEndMs:Date.now()-endAt,len:last.length});noteClaims(q,last);t.querySelector('.meta span').textContent='Candidate · ready '+Math.max(0,(Date.now()-endAt)/1000).toFixed(1)+'s after you finished';ansUntil=Date.now()+Math.min(90000,Math.max(8000,words(last).length/2.4*1000));wireCopy(t,()=>last);wireRefine(t,out,q,()=>last,v=>{last=v;h.a=v});notesUnder(t,q)}
     }catch(e){out.parentNode.hidden=false;out.innerHTML='<span class="err">'+esc(errText(e))+'</span>';iq.value=q}
     busyI=false;$('iAsk').disabled=false;
     if(listening&&target.auto&&$('autoSend').checked&&iq.value.trim())askInterview();
@@ -826,7 +844,7 @@ textarea.drop{border-color:var(--accent);background:var(--accent-soft)}
     if(!jd.value.trim()){$('mErr').textContent='Add the job description in the Role panel first.';$('role').open=true;return}
     $('mErr').textContent='';$('mStart').disabled=true;$('mStart').textContent='Preparing questions…';
     const n=+$('mCount').value;
-    const prompt='You are a senior interviewer for the role below. Write '+n+' interview questions for a '+$('mRound').value+' round at '+$('mLevel').value+' difficulty, ordered the way a real interview flows, each tailored to the JD. Return only a JSON array of '+n+' strings. No commentary.'+NL+NL+roleBlock()+focusText();
+    const prompt='You are a senior interviewer for the role below. Write '+n+' interview questions for a '+$('mRound').value+' round at '+$('mLevel').value+' difficulty, ordered the way a real interview flows, each tailored to the JD. Return only a JSON array of '+n+' strings. No commentary.'+NL+NL+roleBlock()+focusText()+mockNotes();
     try{
       const r=await run(prompt,()=>{});const s=r.text||'';
       const arr=JSON.parse(s.slice(s.indexOf('['),s.lastIndexOf(']')+1));
@@ -844,7 +862,7 @@ textarea.drop{border-color:var(--accent);background:var(--accent-soft)}
     mock.busy=true;$('mSubmit').disabled=true;mockUI('feedback');
     mFB.innerHTML='<div class="a"><div class="out">Reviewing your answer…</div></div>';
     const out=mFB.querySelector('.out');let last='';
-    const prompt='You are a strict but fair interview coach. Score the candidate answer below for the role. Format: the first line must be exactly SCORE: n/10 with n an integer. Then three short sections whose labels are on their own lines: What worked, What to fix, Stronger answer. Under Stronger answer write a model answer in first person that fits the JD and background, no longer than the original unless it needs to be. Write it as natural human speech: contractions, plain words, no lists, no filler openers, no em dashes. '+accentNote()+' '+STICK+rpNote()+' Be specific. No flattery.'+NL+NL+roleBlock()+NL+NL+'Question: '+mock.qs[mock.i]+NL+NL+'Candidate answer: '+a;
+    const prompt='You are a strict but fair interview coach. Score the candidate answer below for the role. Format: the first line must be exactly SCORE: n/10 with n an integer. Then three short sections whose labels are on their own lines: What worked, What to fix, Stronger answer. Under Stronger answer write a model answer in first person that fits the JD and background, no longer than the original unless it needs to be. Write it as natural human speech: contractions, plain words, no lists, no filler openers, no em dashes. '+accentNote()+' '+STICK+rpNote()+' When MY NOTES are given, judge the answer against them too: point out anything that contradicts them or misses what they say, and make the stronger answer follow them. Be specific. No flattery.'+NL+NL+roleBlock()+notesBlock(mock.qs[mock.i])+NL+NL+'Question: '+mock.qs[mock.i]+NL+NL+'Candidate answer: '+a;
     try{
       const r=await run(prompt,txt=>{last=txt;out.innerHTML=renderFB(txt)},null,'default');
       last=r.text||last;out.innerHTML=renderFB(last);
@@ -1111,6 +1129,96 @@ textarea.drop{border-color:var(--accent);background:var(--accent-soft)}
 
   /* questions show as one quiet line so the answer stays in view; tap to see the whole question */
   document.addEventListener('click',e=>{const q=e.target&&e.target.closest&&e.target.closest('.q');if(q)q.classList.toggle('open')});
+
+  /* ---------- notes: the candidate's own prep, used in answers and shown under them ---------- */
+  let notesTxt=store.get('pc-notes','');
+  const STOPW=new Set('the a an and or of to in on for with is are was were be i you your my me we it its this that what how why when which who do does did have has had can could would will should about from at by as tell explain describe difference between there their them they not but so if into than then also any some one use used using'.split(' '));
+  const kw=t=>words(t).filter(w=>w.length>2&&!STOPW.has(w));
+  function noteChunks(){
+    if(!notesTxt.trim())return [];
+    const lines=notesTxt.split(NL),out=[];let cur=[],len=0;
+    const isHead=t=>t.length>0&&t.length<70&&!/[.,;:]$/.test(t)&&/^[A-Z#0-9]/.test(t)&&t.split(' ').length<=9;
+    lines.forEach(l=>{const t=l.trim();
+      if(len&&((isHead(t)&&len>250)||len>700)){const c=cur.join(NL).trim();if(c)out.push(c);cur=[];len=0}
+      cur.push(l);len+=t.length+1});
+    const c=cur.join(NL).trim();if(c)out.push(c);
+    return out;
+  }
+  const stem=w=>w.replace(/ies$/,'y').replace(/(ing|ed|es|s|e)$/,'');
+  /* a list of questions mentions every topic, so it should not outrank the section that explains one */
+  const isQList=c=>{const ls=c.split(NL).filter(l=>l.trim()),qn=ls.filter(l=>l.includes('?')).length;return ls.slice(0,4).some(l=>l.length<80&&/\bquestions\b/i.test(l))||qn>=4||(qn>=2&&qn/ls.length>=0.4)};
+  function relevantNotes(q,n){
+    /* common interview phrasings point at the section that answers them */
+    const ex=q.replace(/about yourself|introduce yourself|your background|walk me through your resume/ig,' intro experience ').replace(/weakness/ig,' weakness gap ').replace(/why (this|our) (role|company|team)|why duke/ig,' why duke role ');
+    const ch=noteChunks(),qs=[...new Set(kw(ex).map(stem))];if(!ch.length||!qs.length)return [];
+    const hit=(w,k)=>w===k||(k.length>=4&&w.startsWith(k))||(w.length>=4&&k.startsWith(w));
+    return ch.map(c=>{
+      const cw=kw(c).map(stem),head=kw(c.split(NL)[0]).map(stem);let s=0,d=0;
+      qs.forEach(k=>{const f=cw.filter(w=>hit(w,k)).length;if(f){d++;s+=Math.min(4,f)}if(head.some(w=>hit(w,k)))s+=4});
+      return {c,s:(s+3*d)*(isQList(c)?0.3:1),d};
+    }).filter(x=>x.d>0).sort((a,b)=>b.s-a.s).slice(0,n).map(x=>x.c);
+  }
+  function mockNotes(){
+    if(!$('notesUse').checked||!notesTxt.trim())return '';
+    const ql=noteChunks().filter(isQList).join(NL+NL);
+    return NL+NL+'MY NOTES (my own prep: include the questions they list as likely, and probe the topics, projects and gaps they cover):'+NL+(ql?'Likely questions from my notes:'+NL+ql.slice(0,2500)+NL+NL:'')+notesTxt.slice(0,5500);
+  }
+  function notesBlock(q){
+    if(!$('notesUse').checked||!notesTxt.trim())return '';
+    const ch=noteChunks(),core=ch[0]||'',rel=relevantNotes(q,4).filter(c=>c!==core);
+    return NL+NL+'MY NOTES (my own interview prep. The facts, wording and positions here come first, including any honest gap I state about a tool; reuse my wording where it fits and never contradict these notes. Text in [square brackets] is a placeholder I have not filled in: never say it aloud.):'+NL+[core].concat(rel).join(NL+'---'+NL).slice(0,5000);
+  }
+  function notesUnder(t,q){
+    t.querySelectorAll('.fromnotes').forEach(x=>x.remove());
+    if(!$('notesUse').checked)return;
+    const rel=relevantNotes(q,3);if(!rel.length)return;
+    const d=el('details','fromnotes');d.append(el('summary','note','From your notes ('+rel.length+')'));
+    rel.forEach(c=>{const b=el('div','nchunk');b.innerHTML=md(c.slice(0,1200));d.append(b)});
+    t.querySelector('.a').append(d);
+  }
+  function hlTerm(html,term){
+    if(!term)return html;
+    const re=new RegExp('('+term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig');
+    return html.replace(/>([^<]+)</g,(m,x)=>'>'+x.replace(re,'<mark>$1</mark>')+'<');
+  }
+  function renderNotes(){
+    const v=$('notesView');v.innerHTML='';const term=$('notesSearch').value.trim().toLowerCase();
+    const ch=noteChunks();
+    if(!ch.length)v.append(el('div','empty','No notes yet. Attach your prep document or press Edit to paste your notes.'));
+    let shown=0;
+    ch.forEach(c=>{if(term&&c.toLowerCase().indexOf(term)<0)return;const b=el('div','nchunk');b.innerHTML=hlTerm(md(c),term);v.append(b);shown++});
+    if(ch.length&&term&&!shown)v.append(el('div','note','Nothing in your notes matches that.'));
+    const todo=[...new Set(notesTxt.match(/\[[^\]\n]{3,120}\]/g)||[])];
+    const td=$('notesTodo');td.innerHTML='';
+    if(todo.length){
+      const d=el('details','panel');d.style.padding='10px 14px';
+      const s=el('summary',null,todo.length+' item'+(todo.length>1?'s':'')+' still to fill in');s.style.cursor='pointer';s.style.fontWeight='600';
+      const ul=el('ul');todo.forEach(x=>ul.append(el('li',null,x)));d.append(s,ul);td.append(d);
+    }
+  }
+  function saveNotes(t){notesTxt=t;store.set('pc-notes',t);renderNotes()}
+  $('notesSearch').oninput=renderNotes;
+  $('notesEditBtn').onclick=()=>{const ta=$('notesText');ta.value=notesTxt;ta.hidden=false;$('notesSaveRow').hidden=false;$('notesView').hidden=true;ta.focus()};
+  const closeEdit=()=>{$('notesText').hidden=true;$('notesSaveRow').hidden=true;$('notesView').hidden=false};
+  $('notesSave').onclick=()=>{saveNotes($('notesText').value);closeEdit();$('notesNote').textContent='Notes saved.'};
+  $('notesCancel').onclick=closeEdit;
+  try{$('notesUse').checked=store.get('pc-notesuse','1')==='1'}catch(e){}
+  $('notesUse').onchange=()=>store.set('pc-notesuse',$('notesUse').checked?'1':'0');
+  $('notesFile').onchange=async e=>{
+    const f=e.target.files[0];e.target.value='';if(!f)return;
+    const note=$('notesNote');note.textContent='Reading '+f.name+'…';
+    try{
+      const n=f.name.toLowerCase();let t='';
+      if(n.endsWith('.pdf'))t=await pdfText(await f.arrayBuffer());
+      else if(n.endsWith('.docx'))t=await docxText(await f.arrayBuffer());
+      else t=await f.text();
+      t=t.split(NL).filter(l=>!/^\s*Page \d+ of \d+\s*$/i.test(l)).join(NL).trim();if(words(t).length<20)throw new Error('Could not find much text in that file. Try a text-based PDF, a .docx or a .txt file.');
+      saveNotes(notesTxt.trim()?notesTxt.trim()+NL+NL+'--- '+f.name+' ---'+NL+NL+t:t);
+      note.textContent='Notes attached: '+f.name+'. Interview answers now follow them.';
+      dlog('notes',{kind:n.split('.').pop(),words:words(t).length});
+    }catch(err){note.textContent=(err&&err.message)||'Could not read that file.'}
+  };
+  renderNotes();
 
   /* ---------- the fixed candidate story ---------- */
   const STICK='Stick strictly to THE CANDIDATE STORY: the same companies, projects, dates, tools and numbers, never invent new ones and never contradict it.';
