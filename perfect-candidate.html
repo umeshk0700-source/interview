@@ -148,20 +148,20 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
   <details class="panel role" id="role">
     <summary><b style="font-family:var(--f-display)">Role</b><span class="state" id="roleState"></span></summary>
     <div class="body">
-      <label class="f">Job description
-        <textarea id="jd" rows="7" placeholder="Paste the full job description here"></textarea>
-      </label>
+      <div class="row"><b style="font-family:var(--f-display)">1. Job description</b><label class="btn small" for="jdFile">Attach JD</label><input type="file" id="jdFile" accept=".pdf,.docx,.txt,.md" hidden><span class="note" id="jdNote">or paste it below</span></div>
+      <textarea id="jd" rows="6" placeholder="Paste the full job description here" aria-label="Job description"></textarea>
       <label class="f">Company (optional)
         <input type="text" id="company" placeholder="Company name, used in letters and questions to ask">
       </label>
-      <div class="row"><label class="btn primary small" for="resumeFile">Attach resume</label><input type="file" id="resumeFile" accept=".pdf,.docx,.txt,.md,.rtf,image/*" hidden><span class="note" id="resumeNote">PDF, Word (.docx), or a photo or screenshot of it. Your story is built from it.</span></div>
+      <div class="row"><b style="font-family:var(--f-display)">2. Resume</b><label class="btn small" for="resumeFile">Attach resume</label><input type="file" id="resumeFile" accept=".pdf,.docx,.txt,.md,.rtf,image/*" hidden><span class="note" id="resumeNote">PDF, Word (.docx), or a photo or screenshot of it. Your story is built from it.</span></div>
+      <div class="row"><b style="font-family:var(--f-display)">3. Notes</b><label class="btn small" for="roleNotesFile">Attach notes</label><input type="file" id="roleNotesFile" accept=".pdf,.docx,.txt,.md" multiple hidden><span class="note" id="roleNotesNote">Optional: your prep notes for this job. You can pick several files.</span></div>
       <label class="f" id="bgWrap" hidden>Your resume
         <textarea id="bg" rows="4" placeholder="Paste your full resume: roles, companies, dates, projects, tools and results"></textarea>
         <span class="hint">Your story is built from this, and every answer sticks to it.</span>
       </label>
       <div class="row"><button class="btn primary" id="saveRole">Save role</button><span class="note" id="saveNote"></span></div>
       <div class="row"><label class="chk" style="flex-basis:100%"><input type="checkbox" id="roleplay"> Role-play mode: the candidate has used every tool in the JD (for practice; the story will include experience you do not have)</label>
-        <button class="btn primary" id="buildProfile">Build my story</button><span class="note" id="profNote">Builds one fixed story from your resume for this JD: facts, projects, where you used each JD skill, and confident bridges for the rest. Every answer then sticks to it, with no contradictions.</span></div>
+        <button class="btn primary" id="buildProfile">Analyse everything</button><span class="note" id="profNote">Reads the JD, your resume and your notes together, builds your fixed story, checks it for contradictions, and lists what to fix before the interview. Every answer then sticks to it.</span></div>
       <div id="profileBox"></div>
     </div>
   </details>
@@ -756,6 +756,9 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
     card.append(el('h3',null,'Strengths'));const ul=el('ul');(profile.strengths||[]).forEach(s=>ul.append(el('li',null,s)));card.append(ul);
     card.append(el('h3',null,'Stories'));
     (profile.stories||[]).forEach(s=>{const d=el('p');d.append(el('strong',null,s.title+'. '),document.createTextNode(s.situation+' '+s.action+' '+s.result));card.append(d)});
+    {const L=(t,a)=>{if(a&&a.length){card.append(el('h3',null,t));const u=el('ul');a.forEach(x=>u.append(el('li',null,String(x))));card.append(u)}};
+      if((profile.conflicts||[]).length||(profile.todo||[]).length||(profile.focus||[]).length){card.append(el('h3',null,'Before the interview'));}
+      L('Where your resume, notes and JD disagree',profile.conflicts);L('Fill these in',profile.todo);L('Revise these first',profile.focus);}
     if(profile.facts&&profile.facts.length){
       card.append(el('h3',null,'Fixed facts: every answer uses these. Correct anything that is wrong'));
       const ta=el('textarea');ta.id='factsEdit';ta.rows=Math.min(16,profile.facts.length+1);ta.value=profile.facts.join(NL);
@@ -777,20 +780,21 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
     if(!jd.value.trim()){$('profNote').textContent='Add the job description first.';return}
     if(!bg.value.trim()){$('profNote').textContent='Attach your resume first. The story is built only from it.';return}
     store.set('pc-jd',jd.value);store.set('pc-bg',bg.value);roleLabel();
-    const btn=$('buildProfile');btn.disabled=true;$('profNote').textContent='Building the profile…';
-    const prompt='You are building the single fixed story a candidate will tell in every interview answer for the job below. Work only from the resume. Return only a JSON object with these keys: pitch (4 to 5 confident first-person sentences answering Tell me about yourself, tuned to this JD), projects (array of objects with keys name, company, from, to, role, team (a number), stack (array of tool names), did (one sentence) and results (array of measurable outcomes): every project on the resume, each dated inside the role at that company), facts (array of 10 to 16 short fixed fact lines the candidate will always repeat exactly: roles with company names and dates, total years of experience, team sizes, main projects with their stack and measurable results, all taken from the resume), stories (array of 3 to 4 objects with string keys title, situation, action, result, where title is exactly a project name from projects: the strongest resume projects told so they prove the JD requirements, keeping every number from the resume), skillMap (array of objects with string keys skill and evidence: for every skill or tool in the JD that the resume supports, the project name from projects where it was used and how), bridges (array of objects with string keys skill and answer: for each JD skill the resume does not show, a confident first-person answer that connects it to the closest real work on the resume and how the candidate applies that knowledge, with no hedging words and without claiming the tool was used where the resume does not say so), strengths (array of 6 short strings), weakness (one genuine but safe weakness and what the candidate does about it), whyRole (2 to 3 sentences), questions (array of 14 questions most likely to be asked). Never contradict the resume. Everything must add up: total years equal the roles, project dates sit inside the dates of the role at that company, every tool mentioned for a project is in that project stack, and each number is stated the same way everywhere. No markdown, no commentary.'+(rpOn()?' ROLE-PLAY MODE: this is a practice role-play of an ideal candidate. Give the candidate hands-on experience with every skill and tool in the JD: put each one in skillMap with a specific resume project where it was used and how, with concrete detail, and leave bridges empty. Keep the companies, titles and dates from the resume.':'')+NL+NL+roleBlockBase();
+    if(notesTxt.trim()&&notesJustAttached){store.set('pc-notesfp',jdFp());notesJustAttached=false}
+    const btn=$('buildProfile');btn.disabled=true;$('profNote').textContent='Analysing the JD, resume'+(notesActive()?' and notes':'')+'…';
+    const prompt='You are building the single fixed story a candidate will tell in every interview answer for the job below. Work only from the resume. Return only a JSON object with these keys: pitch (4 to 5 confident first-person sentences answering Tell me about yourself, tuned to this JD), projects (array of objects with keys name, company, from, to, role, team (a number), stack (array of tool names), did (one sentence) and results (array of measurable outcomes): every project on the resume, each dated inside the role at that company), facts (array of 10 to 16 short fixed fact lines the candidate will always repeat exactly: roles with company names and dates, total years of experience, team sizes, main projects with their stack and measurable results, all taken from the resume), stories (array of 3 to 4 objects with string keys title, situation, action, result, where title is exactly a project name from projects: the strongest resume projects told so they prove the JD requirements, keeping every number from the resume), skillMap (array of objects with string keys skill and evidence: for every skill or tool in the JD that the resume supports, the project name from projects where it was used and how), bridges (array of objects with string keys skill and answer: for each JD skill the resume does not show, a confident first-person answer that connects it to the closest real work on the resume and how the candidate applies that knowledge, with no hedging words and without claiming the tool was used where the resume does not say so), strengths (array of 6 short strings), weakness (one genuine but safe weakness and what the candidate does about it), whyRole (2 to 3 sentences), questions (array of 14 questions most likely to be asked), conflicts (array of short strings: every place where the resume, the notes and the JD disagree, and which version the story uses), todo (array of short strings: missing details to fill in before the interview, such as numbers, an incident story, or placeholders left in the notes), focus (array of 5 short strings: the topics from the JD and notes to revise first). Never contradict the resume. Everything must add up: total years equal the roles, project dates sit inside the dates of the role at that company, every tool mentioned for a project is in that project stack, and each number is stated the same way everywhere. No markdown, no commentary.'+(rpOn()?' ROLE-PLAY MODE: this is a practice role-play of an ideal candidate. Give the candidate hands-on experience with every skill and tool in the JD: put each one in skillMap with a specific resume project where it was used and how, with concrete detail, and leave bridges empty. Keep the companies, titles and dates from the resume.':'')+analysisNotes()+NL+NL+roleBlockBase();
     try{
       const r=await run(prompt,()=>{});const s=r.text||'';
       const p=JSON.parse(s.slice(s.indexOf('{'),s.lastIndexOf('}')+1));
       /* second pass: audit the story against the resume and itself, and fix anything that does not add up */
       $('profNote').textContent='Checking the story for contradictions…';
       try{
-        const ra=await run(auditPrompt()+NL+NL+'RESUME:'+NL+bg.value.trim().slice(0,6000)+NL+NL+'JOB DESCRIPTION:'+NL+jd.value.trim().slice(0,3000)+NL+NL+'STORY JSON:'+NL+JSON.stringify(p),()=>{});
+        const ra=await run(auditPrompt()+NL+NL+'RESUME:'+NL+bg.value.trim().slice(0,6000)+NL+NL+'JOB DESCRIPTION:'+NL+jd.value.trim().slice(0,3000)+analysisNotes()+NL+NL+'STORY JSON:'+NL+JSON.stringify(p),()=>{});
         const sa=ra.text||'';const fixed=JSON.parse(sa.slice(sa.indexOf('{'),sa.lastIndexOf('}')+1));
         if(fixed&&fixed.facts&&fixed.pitch)Object.assign(p,fixed);
       }catch(e){}
       p.illustrative=!bg.value.trim();p.roleplay=rpOn();claims=[];store.set('pc-claims','[]');profile=p;store.set('pc-profile',JSON.stringify(p));renderProfile();loadBank();Object.keys(prepCache).forEach(k=>delete prepCache[k]);
-      $('profNote').textContent='Story ready. Check the fixed facts below, then every answer sticks to them.';
+      $('profNote').textContent='Analysis done. Check "Before the interview" and the fixed facts below; every answer now sticks to them.';try{$('profileBox').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}
     }catch(e){$('profNote').textContent=e instanceof SyntaxError?'Could not read the result. Try again.':errText(e)}
     btn.disabled=false;
   };
@@ -1114,8 +1118,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
       bg.value=t;store.set('pc-bg',t);
       dlog('resume',{kind:n.split('.').pop(),words:words(t).length});
       store.set('pc-bgname',f.name);note.textContent='Resume attached: '+f.name+'.';
-      if(jd.value.trim()){note.textContent+=' Building your story now.';$('buildProfile').click()}
-      else note.textContent+=' Add the job description, then press Build my story.';
+      note.textContent+=' Press Analyse everything once the JD and notes are in.';
     }catch(err){note.textContent=(err&&err.message)||'Could not read that file.'}
   };
 
@@ -1158,19 +1161,51 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
       return {c,s:(s+3*d)*(isQList(c)?0.3:1),d};
     }).filter(x=>x.d>0).sort((a,b)=>b.s-a.s).slice(0,n).map(x=>x.c);
   }
+  /* notes are tied to the job description they were attached with */
+  let notesJustAttached=false;
+  function jdFp(){return jd.value.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().slice(0,200)}
+  function notesForThisJob(){const f=store.get('pc-notesfp','');return !f||f===jdFp()}
+  function notesActive(){return $('notesUse').checked&&!!notesTxt.trim()&&notesForThisJob()}
+  function analysisNotes(){return notesActive()||(notesTxt.trim()&&notesJustAttached)?NL+NL+'MY NOTES (my own prep for this job. Use their facts and wording, keep every honest position they state, and where they disagree with the resume prefer the notes and list it in conflicts. Text in [square brackets] is a placeholder I have not filled in: list it in todo, never treat it as a fact):'+NL+notesTxt.slice(0,9000):''}
+  async function readDoc(f){
+    const n=f.name.toLowerCase();let t='';
+    if(n.endsWith('.pdf')){const buf=await f.arrayBuffer();t=await pdfText(buf);if(words(t).length<30)t=await pdfPictures(buf)}
+    else if(n.endsWith('.docx'))t=await docxText(await f.arrayBuffer());
+    else if(n.endsWith('.doc'))throw new Error('Old .doc files cannot be read here. Save it as PDF or .docx and attach it again.');
+    else t=await f.text();
+    return t.split(NL).filter(l=>!/^\s*Page \d+ of \d+\s*$/i.test(l)).join(NL).trim();
+  }
+  $('jdFile').onchange=async e=>{
+    const f=e.target.files[0];e.target.value='';if(!f)return;const note=$('jdNote');note.textContent='Reading '+f.name+'…';
+    try{const t=await readDoc(f);if(words(t).length<20)throw new Error('Could not find much text in that file.');jd.value=t;store.set('pc-jd',t);roleLabel();note.textContent='JD attached: '+f.name+'.'}
+    catch(err){note.textContent=(err&&err.message)||'Could not read that file.'}
+  };
+  $('roleNotesFile').onchange=async e=>{
+    const fs=Array.from(e.target.files);e.target.value='';if(!fs.length)return;const note=$('roleNotesNote');
+    try{
+      const parts=[];
+      for(const f of fs){note.textContent='Reading '+f.name+'…';const t=await readDoc(f);if(words(t).length>=20)parts.push('--- '+f.name+' ---'+NL+NL+t)}
+      if(!parts.length)throw new Error('Could not find much text in those files.');
+      /* notes for a new job replace the old ones; more notes for the same job are added */
+      const same=notesTxt.trim()&&notesJustAttached;
+      notesTxt=(same?notesTxt.trim()+NL+NL:'')+parts.join(NL+NL);store.set('pc-notes',notesTxt);store.set('pc-notesfp','');notesJustAttached=true;renderNotes();
+      note.textContent='Notes attached: '+fs.map(f=>f.name).join(', ')+'. Press Analyse everything when ready.';
+      dlog('notes',{files:fs.length,words:words(notesTxt).length});
+    }catch(err){note.textContent=(err&&err.message)||'Could not read that file.'}
+  };
   function mockNotes(){
-    if(!$('notesUse').checked||!notesTxt.trim())return '';
+    if(!notesActive())return '';
     const ql=noteChunks().filter(isQList).join(NL+NL);
     return NL+NL+'MY NOTES (my own prep: include the questions they list as likely, and probe the topics, projects and gaps they cover):'+NL+(ql?'Likely questions from my notes:'+NL+ql.slice(0,2500)+NL+NL:'')+notesTxt.slice(0,5500);
   }
   function notesBlock(q){
-    if(!$('notesUse').checked||!notesTxt.trim())return '';
+    if(!notesActive())return '';
     const ch=noteChunks(),core=ch[0]||'',rel=relevantNotes(q,4).filter(c=>c!==core);
     return NL+NL+'MY NOTES (my own interview prep. The facts, wording and positions here come first, including any honest gap I state about a tool; reuse my wording where it fits and never contradict these notes. Text in [square brackets] is a placeholder I have not filled in: never say it aloud.):'+NL+[core].concat(rel).join(NL+'---'+NL).slice(0,5000);
   }
   function notesUnder(t,q){
     t.querySelectorAll('.fromnotes').forEach(x=>x.remove());
-    if(!$('notesUse').checked)return;
+    if(!notesActive())return;
     const rel=relevantNotes(q,3);if(!rel.length)return;
     const d=el('details','fromnotes');d.append(el('summary','note','From your notes ('+rel.length+')'));
     rel.forEach(c=>{const b=el('div','nchunk');b.innerHTML=md(c.slice(0,1200));d.append(b)});
@@ -1182,6 +1217,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
     return html.replace(/>([^<]+)</g,(m,x)=>'>'+x.replace(re,'<mark>$1</mark>')+'<');
   }
   function renderNotes(){
+    if(notesTxt.trim()&&!notesForThisJob())$('notesNote').textContent='These notes were attached for a different job description, so answers are not using them. Attach notes for this job, or press Edit then Save to use them here.';
     const v=$('notesView');v.innerHTML='';const term=$('notesSearch').value.trim().toLowerCase();
     const ch=noteChunks();
     if(!ch.length)v.append(el('div','empty','No notes yet. Attach your prep document or press Edit to paste your notes.'));
@@ -1196,7 +1232,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
       const ul=el('ul');todo.forEach(x=>ul.append(el('li',null,x)));d.append(s,ul);td.append(d);
     }
   }
-  function saveNotes(t){notesTxt=t;store.set('pc-notes',t);renderNotes()}
+  function saveNotes(t){notesTxt=t;store.set('pc-notes',t);store.set('pc-notesfp',jd.value.trim()?jdFp():'');renderNotes()}
   $('notesSearch').oninput=renderNotes;
   $('notesEditBtn').onclick=()=>{const ta=$('notesText');ta.value=notesTxt;ta.hidden=false;$('notesSaveRow').hidden=false;$('notesView').hidden=true;ta.focus()};
   const closeEdit=()=>{$('notesText').hidden=true;$('notesSaveRow').hidden=true;$('notesView').hidden=false};
