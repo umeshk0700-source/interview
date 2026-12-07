@@ -497,6 +497,12 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
       '- HR and behavioural questions: a short, genuine answer, with one story only when the question asks for an example.'+NL+'- Long-form questions always get a full answer: tell me about yourself, introduce yourself, walk me through your resume or career, explain your current or best project end to end, describe your architecture or a system design, and behavioural questions that ask for a specific example.'+NL+'- Tell me about yourself and introduce yourself: about 60 to 90 seconds, 8 to 12 sentences, built on the story pitch: who you are and your total experience, your current role, the two or three projects that matter most for this job with one result each, the core skills you bring to this role, and why this role. Never cut it to a few lines.'+NL+'- Project walkthroughs and design questions: about 90 seconds to 2 minutes: the problem, the architecture and stack, your own part, a challenge you solved, and the result.'+NL+
       '- Never volunteer projects, employers, dates or numbers the question did not ask for, and never list several projects when one answers it.'+NL+
       LENGTH[mode],
+      'WHERE THE ANSWER COMES FROM'+NL+
+      '- MY NOTES: first choice for facts, wording and the positions I take, including any honest gap I state.'+NL+
+      '- THE CANDIDATE STORY and CANDIDATE RESUME: my real experience: companies, projects, tools, dates and numbers.'+NL+
+      '- JOB DESCRIPTION: what this role needs. Connect the answer to it wherever it fits, using its tools and terms.'+NL+
+      '- Your own expert knowledge: for concepts, tools, best practices, design, SQL, code and troubleshooting, answer with full, accurate, current technical knowledge, even when my notes or resume do not cover the topic. Never say the notes do not cover it.'+NL+
+      '- If they disagree: notes first, then the story, then the resume, then the JD.',
       'STAY CONSISTENT'+NL+
       '- Every company, project, date, tool, team size and number you mention must match THE CANDIDATE STORY and everything already said in CONVERSATION SO FAR. Never invent new ones; when a detail is needed, reuse the one already given.'+NL+
       '- For a skill with no direct evidence in the story, give its bridge with confidence and keep it short.'+rpNote()+NL+
@@ -1281,8 +1287,8 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
   const HUMAN_LIVE='Talk like a real person in an interview: plain everyday words, short sentences, answer first, no filler opener, no bullets, no bold, no em dashes, no buzzwords, no closing summary.';
   function liveBlock(){
     const c=$('company').value.trim();
-    let s='JOB DESCRIPTION:'+NL+(jd.value.trim().slice(0,1500)||'(none provided)');
-    if(bg.value.trim()&&!(profile&&profile.facts))s+=NL+NL+'CANDIDATE RESUME:'+NL+bg.value.trim().slice(0,1500);
+    let s='JOB DESCRIPTION:'+NL+(jd.value.trim().slice(0,2500)||'(none provided)');
+    if(bg.value.trim())s+=NL+NL+'CANDIDATE RESUME:'+NL+bg.value.trim().slice(0,profile&&profile.facts?1500:2500);
     if(c)s+=NL+NL+'COMPANY: '+c;
     if(profile)s+=storyText(false);
     return s;
