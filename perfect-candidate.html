@@ -502,14 +502,16 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
       '- THE CANDIDATE STORY and CANDIDATE RESUME: my real experience: companies, projects, tools, dates and numbers.'+NL+
       '- JOB DESCRIPTION: what this role needs. Connect the answer to it wherever it fits, using its tools and terms.'+NL+
       '- Your own expert knowledge: for concepts, tools, best practices, design, SQL, code and troubleshooting, answer with full, accurate, current technical knowledge, even when my notes or resume do not cover the topic. Never say the notes do not cover it.'+NL+
+      '- TOOLS: build every answer around the tools and technologies named in the JOB DESCRIPTION and MY NOTES. Do not bring in other tools from the resume or story (another cloud, language or platform) unless the question asks about them; if one is the only real example, mention it in passing and tie it back to the JD tool.'+NL+
       '- If they disagree: notes first, then the story, then the resume, then the JD.',
       'STAY CONSISTENT'+NL+
       '- Every company, project, date, tool, team size and number you mention must match THE CANDIDATE STORY and everything already said in CONVERSATION SO FAR. Never invent new ones; when a detail is needed, reuse the one already given.'+NL+
       '- For a skill with no direct evidence in the story, give its bridge with confidence and keep it short.'+rpNote()+NL+
       '- Never hedge: never say you are not sure, never call your experience limited. If a question is unclear, answer the most likely reading.',
       'HOW IT SOUNDS'+NL+HUMAN_LIVE+' '+voiceNote()+' This is '+roundNote[$('iRound').value]+'.',
-      liveBlock()+notesBlock(q)+(hist?NL+NL+'CONVERSATION SO FAR:'+NL+hist:'')
+      liveBlock(q)+(hist?NL+NL+'CONVERSATION SO FAR:'+NL+hist:'')
     ];
+    p.push(SCRIPT_NOTE);
     if(live)p.push(LIVE_NOTE);
     p.push('Interviewer: '+q,'Candidate:');
     return p.join(NL+NL);
@@ -519,6 +521,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
     short:'- Length: keep every answer brief, one to three sentences, even for long-form questions.',
     deep:'- Length: detailed mode: go deeper on every question with concepts, trade-offs and use cases, and give long-form questions their full length, but still answer only what was asked.'
   };
+  const SCRIPT_NOTE='The question comes from speech recognition. It may write English words in Telugu or another Indian script, repeat a sentence twice, or mishear a tool name (for example data breaks for Databricks). Read it as the English the interviewer meant and answer that.';
   const LIVE_NOTE='LIVE MICROPHONE MODE: the text below is an automatic transcript of a microphone. It may be the interviewer asking a question or giving a prompt, but it may also be the candidate speaking (reading out or paraphrasing an earlier answer, thinking aloud, saying filler) or background chatter. Answer only if it is something the interviewer is asking or prompting the candidate to respond to. If it is the candidate speaking or anything that is not a question or prompt for the candidate, reply with exactly [[IGNORE]] and nothing else. Short or informal questions such as what is SQL are questions: answer them. When in doubt, answer.';
   function addTurn(thread,qText,tag){
     const t=document.createElement('div');t.className='turn';
@@ -532,7 +535,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
     b.onclick=async()=>{try{await navigator.clipboard.writeText(humanize(getText()));b.textContent='Copied'}catch(e){b.textContent='Select text to copy'}setTimeout(()=>b.textContent='Copy',1600)};
   }
   async function askInterview(manual){
-    const imgs=picI.blobs();const typed=cleanQ(iq.value);
+    const imgs=picI.blobs();const typed=prepQ(iq.value);
     if(!typed&&!imgs.length)return;
     const cls=manual===true?'q':classify(typed);
     if(manual!==true&&(paused||cls==='cand'||isFiller(typed)||echoes(typed))){dlog('skip',{text:typed.slice(0,200),why:paused?'paused':cls==='cand'?'candidate':isFiller(typed)?'filler':'echo'});consumed=(consumed?consumed+' ':'')+typed;stopSpec();discardDraft();utterStart=0;iq.value='';target.base='';target.finals='';if(cls==='cand')micStatus.textContent='Heard you speaking, so no answer was sent';return}
@@ -542,14 +545,14 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
     busyI=true;$('iAsk').disabled=true;$('iEmpty').hidden=true;iq.value='';target.base='';target.finals='';clearTimeout(sendT);
     const t=takeDraft(q+(imgs.length&&typed?' + '+imgs.length+' picture'+(imgs.length>1?'s':''):''),mrg&&mrg.t);
     if(mrg){t.querySelectorAll('.refine,.chips').forEach(x=>x.remove());const ix=history.indexOf(mrg.h);if(ix>=0)history.splice(ix,1)}
-    dlog('ask',{q:q.slice(0,200),cls,merged:!!mrg,manual:manual===true,adopt:!!(spec&&coversQ(spec.q,q))});if(manual!==true)consumed=(consumed?consumed+' ':'')+typed;utterStart=0;const out=t.querySelector('.out');let last='';
+    dlog('ask',{q:q.slice(0,400),cls,merged:!!mrg,manual:manual===true,adopt:!!(spec&&coversQ(spec.q,q))});if(manual!==true)consumed=(consumed?consumed+' ':'')+typed;utterStart=0;const out=t.querySelector('.out');let last='';
     try{
       const live=manual!==true&&cls!=='q';
       const r=await runI(q,live,imgs,txt=>{if(!txt)return;last=txt;liveAns=txt;t.hidden=/^\s*\[\[/.test(txt);if(!t.hidden){out.parentNode.hidden=false;out.innerHTML=md(txt)}});
       picI.clear();
       last=r.text||last;liveAns='';
       if(/^\s*\[\[IGNORE/i.test(last)){dlog('ignored',{q:q.slice(0,200)});t.hidden=false;out.parentNode.hidden=false;out.innerHTML='<span class="note">Skipped: this did not sound like a question for the candidate. </span>';const ab=el('button','btn small','Answer anyway');ab.type='button';ab.onclick=()=>{logIssue('false-skip',{question:q.slice(0,300)});t.remove();iq.value=q;askInterview(true)};out.append(ab)}
-      else{t.hidden=false;out.parentNode.hidden=false;out.innerHTML=md(last);const h={q,a:last};history.push(h);lastTurn={q,t,h,endAt};dlog('answered',{afterEndMs:Date.now()-endAt,len:last.length});noteClaims(q,last);t.querySelector('.meta span').textContent='Candidate · ready '+Math.max(0,(Date.now()-endAt)/1000).toFixed(1)+'s after you finished';ansUntil=Date.now()+Math.min(90000,Math.max(8000,words(last).length/2.4*1000));wireCopy(t,()=>last);wireRefine(t,out,q,()=>last,v=>{last=v;h.a=v});notesUnder(t,q)}
+      else{t.hidden=false;out.parentNode.hidden=false;out.innerHTML=md(last);const h={q,a:last};history.push(h);lastTurn={q,t,h,endAt};dlog('answered',{afterEndMs:Date.now()-endAt,len:last.length,q:q.slice(0,300),a:last.slice(0,900)});noteClaims(q,last);t.querySelector('.meta span').textContent='Candidate · ready '+Math.max(0,(Date.now()-endAt)/1000).toFixed(1)+'s after you finished';ansUntil=Date.now()+Math.min(90000,Math.max(8000,words(last).length/2.4*1000));wireCopy(t,()=>last);wireRefine(t,out,q,()=>last,v=>{last=v;h.a=v});notesUnder(t,q)}
     }catch(e){out.parentNode.hidden=false;out.innerHTML='<span class="err">'+esc(errText(e))+'</span>';iq.value=q}
     busyI=false;$('iAsk').disabled=false;
     if(listening&&target.auto&&$('autoSend').checked&&iq.value.trim())askInterview();
@@ -591,7 +594,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
         const was=listening;clearTimeout(sendT);setMic(false,'Tap the mic and ask the question');if(target.btn)target.btn.textContent='Dictate';
         if(was&&target.auto&&$('autoSend').checked&&target.value.trim())askInterview();
         if(was&&target.auto&&$('keepOn').checked&&!userStop&&reason!=='viewer_stopped'&&reason!=='hidden'){
-          setTimeout(()=>{if(!listening&&!userStop&&dict){bindTarget(target.el,true,null);dict.start().catch(()=>{needResume=true;micStatus.textContent='Mic stopped by the browser. Tap anywhere to resume listening.'})}},300);
+          setTimeout(()=>{if(!listening&&!userStop&&dict){bindTarget(target.el,true,null);dict.start(dictOpts()).catch(()=>{needResume=true;micStatus.textContent='Mic stopped by the browser. Tap anywhere to resume listening.'})}},300);
         }
       }
     });
@@ -611,7 +614,8 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
     if(!dict)return;
     if(listening||starting){userStop=true;try{await dict.stop()}catch(e){}return}
     userStop=false;bindTarget(el,auto,btn);
-    try{await dict.start();clearTimeout(sendT);if(auto&&!$('keepOn').checked)sendT=setTimeout(()=>{if(listening&&!el.value.trim()&&dict)dict.stop().catch(()=>{})},10000)}catch(e){
+    try{await dict.start(dictOpts());clearTimeout(sendT);if(auto&&!$('keepOn').checked)sendT=setTimeout(()=>{if(listening&&!el.value.trim()&&dict)dict.stop().catch(()=>{})},10000)}catch(e){
+      if(e&&e.code==='unavailable'&&!noLang){noLang=true;setMic(false,'English (India) speech is not offered here. Tap the mic again to use your default language.');return}
       setMic(false,e&&e.code==='not_granted'?'Microphone access was declined. Type the question instead.':'Could not start listening. Try again.');
     }
   }
@@ -988,13 +992,34 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
   addEventListener('pointerdown',()=>{
     if(!needResume||listening||!dict||(location.hash||'')!=='#interview')return;
     needResume=false;userStop=false;bindTarget(iq,true,null);
-    dict.start().catch(()=>{needResume=true});
+    dict.start(dictOpts()).catch(()=>{needResume=true});
   },true);
 
   /* ---------- clean transcript: never carry earlier questions into the next one ---------- */
   /* Some voice engines resend the whole session, or the whole phrase so far, with every update. Text already handled is stripped off the front. */
   let consumed='';const dbgState={};
   const wn=w=>w.toLowerCase().replace(/[^a-z0-9]/g,'');
+  /* speech-engine language: English (India) unless the browser does not offer it */
+  let noLang=false;
+  function dictOpts(){return noLang?undefined:{language:$('iAccent').value==='in'?'en-IN':'en-US'}}
+  /* the mic hears everyone: remove stretches that repeat an answer on screen (the candidate reading it aloud) */
+  function stripEcho(t){
+    const src=[...history.slice(-2).map(h=>h.a),liveAns].filter(Boolean).join(' ');
+    const set=new Set(words(src));if(!set.size)return t;
+    const ws=String(t).split(/\s+/).filter(Boolean);if(ws.length<8)return t;
+    const n=x=>x.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');const mark=new Array(ws.length).fill(false);
+    for(let i=0;i+8<=ws.length;i++){let h=0,qm=false;for(let j=i;j<i+8;j++){if(set.has(n(ws[j])))h++;if(ws[j].includes('?'))qm=true}if(h>=7&&!qm)for(let j=i;j<i+8;j++)mark[j]=true}
+    return ws.filter((w,i)=>!mark[i]).join(' ');
+  }
+  /* an interviewer question followed by the candidate starting to answer it: keep only the question */
+  const ANSWERSTART=/^(uh,? |um,? |so,? |well,? |yeah,? |okay,? |ok,? )*(basically,? |actually,? |honestly,? |so basically,? )?(i |i'm |im |i've |ive |i have |i was |i am |my |we |in my |at my |at cigna|at aarete)/i;
+  function trimCandidateTail(t){
+    const parts=String(t).split(/(?<=[.?!])\s+/);if(parts.length<2)return t;
+    const keep=[];let sawQ=false;
+    for(const p of parts){if(sawQ&&ANSWERSTART.test(p.trim()))break;keep.push(p);if(/[?]\s*$/.test(p)||QSTART.test(norm(p)))sawQ=true}
+    return keep.join(' ');
+  }
+  function prepQ(t){return cleanQ(trimCandidateTail(stripEcho(String(t||''))))}
   /* pleasantries and filler said on their own are never questions */
   const FILLER=/^(thank you|thanks|okay|ok|right|yes|yeah|no|hmm|sure|great|good|nice|alright|fine|cool|got it|i see)( (so|then|thank you|thanks|sir|madam))?[.!?, ]*$/i;
   function isFiller(t){const s=String(t||'').trim();return !s||(words(s).length<=4&&FILLER.test(s))}
@@ -1021,7 +1046,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
   /* show the question in its card the moment it is heard, before any answer text exists */
   function liveBubble(){
     if(!$('earlyOn').checked||paused||!target.auto)return;
-    const q=cleanQ(target.value);if(isFiller(q)||words(q).length<2||classify(q)==='cand')return;
+    const q=prepQ(target.value);if(isFiller(q)||words(q).length<2||classify(q)==='cand')return;
     const sm=mergeTarget(q),fq=sm?sm.q+' '+q:q;
     if(!draftCard){
       draftCard=sm?sm.t:addTurn(iThread,fq,'Draft');
@@ -1285,12 +1310,14 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
   function accentNote(){return $('iAccent').value==='in'?'Speaking style: natural Indian English, the way a polished professional from India speaks in an interview. Simple clear sentences, respectful and warm, using phrasing like I have worked on, so basically, and actually, naturally and sparingly. Do not exaggerate it, no slang caricature, no phonetic spelling, and keep it fully professional and easy to understand. Contractions are optional.':''}
   function voiceNote(){return accentNote()+' '+{natural:'Tone: relaxed and conversational, like talking to a colleague.',direct:'Tone: confident and direct, short punchy sentences, little hedging.',warm:'Tone: warm and friendly, a little story-driven.',concise:'Tone: very concise, three or four sentences at most.'}[$('iVoice').value]||''}
   const HUMAN_LIVE='Talk like a real person in an interview: plain everyday words, short sentences, answer first, no filler opener, no bullets, no bold, no em dashes, no buzzwords, no closing summary.';
-  function liveBlock(){
+  function liveBlock(q){
+    /* order matters: the JD and my notes set the focus, the story and resume supply experience */
     const c=$('company').value.trim();
     let s='JOB DESCRIPTION:'+NL+(jd.value.trim().slice(0,2500)||'(none provided)');
-    if(bg.value.trim())s+=NL+NL+'CANDIDATE RESUME:'+NL+bg.value.trim().slice(0,profile&&profile.facts?1500:2500);
     if(c)s+=NL+NL+'COMPANY: '+c;
+    s+=notesBlock(q||'');
     if(profile)s+=storyText(false);
+    if(bg.value.trim())s+=NL+NL+'CANDIDATE RESUME (background only: the tools that matter are the ones in the JD and my notes):'+NL+bg.value.trim().slice(0,profile&&profile.facts?1500:2500);
     return s;
   }
   function humanize(t){
@@ -1347,7 +1374,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
     specT=setTimeout(()=>{
       specT=null;
       if(paused||busyI)return;
-      const q=cleanQ(target.value);
+      const q=prepQ(target.value);
       if(words(q).length<3||isFiller(q))return;
       const c=classify(q);if(c==='cand'||echoes(q))return;
       const sm=mergeTarget(q),fq=sm?sm.q+' '+q:q;
@@ -1359,7 +1386,7 @@ mark{background:var(--accent-soft);color:inherit;border-radius:3px}
   function kickFinal(){
     /* a phrase just finished: draft against the full text right away instead of waiting for the pause that confirms the end */
     if(!target.auto||!$('autoSend').checked||!$('earlyOn').checked||paused||busyI||Date.now()<specOff)return;
-    const q=cleanQ(target.value);if(words(q).length<3||isFiller(q))return;
+    const q=prepQ(target.value);if(words(q).length<3||isFiller(q))return;
     const c=classify(q);if(c==='cand'||echoes(q))return;
     const sm=mergeTarget(q),fq=sm?sm.q+' '+q:q;
     if(spec&&coversQ(spec.q,fq))return;
